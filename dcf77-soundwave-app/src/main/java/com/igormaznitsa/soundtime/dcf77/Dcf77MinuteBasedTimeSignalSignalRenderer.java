@@ -4,6 +4,7 @@ import com.igormaznitsa.soundtime.AmplitudeSoundSignalRenderer;
 import com.igormaznitsa.soundtime.DstDetection;
 import com.igormaznitsa.soundtime.MinuteBasedTimeSignalBits;
 import com.igormaznitsa.soundtime.MinuteBasedTimeSignalWavRenderer;
+import com.igormaznitsa.soundtime.TimeUtils;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -93,11 +94,11 @@ public class Dcf77MinuteBasedTimeSignalSignalRenderer implements MinuteBasedTime
   public ZonedDateTime getZonedTimeDateNow(final DstDetection dstDetection) {
     switch (dstDetection) {
       case DST_AUTODETECT:
-        return ZonedDateTime.now(Dcf77Record.ZONE_BERLIN);
+        return TimeUtils.now(Dcf77Record.ZONE_BERLIN);
       case DST_FORCE_ON:
-        return ZonedDateTime.now(Dcf77Record.ZONE_FIXED_CEST);
+        return TimeUtils.now(Dcf77Record.ZONE_FIXED_CEST);
       case DST_FORCE_OFF:
-        return ZonedDateTime.now(Dcf77Record.ZONE_FIXED_CET);
+        return TimeUtils.now(Dcf77Record.ZONE_FIXED_CET);
       default:
         throw new Error("Unknown dst detection: " + dstDetection);
     }
