@@ -155,8 +155,8 @@ public final class AppFrame extends JFrame {
     );
     this.setJMenuBar(this.makeMenuBar());
     this.setContentPane(this.appPanel);
-    this.pack();
     this.setResizable(false);
+    this.pack(); // after setResizable: on macOS it changes the insets and clipped the panel
     this.setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
 
     this.addWindowListener(new WindowAdapter() {
@@ -171,7 +171,7 @@ public final class AppFrame extends JFrame {
       }
     });
 
-    this.timer = new Timer(NTP_REFRESH_DELAY_MS, a -> this.appPanel.getTimePanel().refreshTime());
+    this.timer = new Timer(50, a -> this.appPanel.getTimePanel().refreshTime()); // seconds change on time
     this.timer.start();
     this.appPanel.getTimePanel().refreshTime();
     this.appPanel.refreshFreqButtons();

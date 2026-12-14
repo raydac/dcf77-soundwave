@@ -45,6 +45,9 @@ public class AppPanel extends JPanel {
   private static final Color TIME_PANEL_NORMAL = Color.BLUE.darker().darker().darker();
   private static final Color TIME_PANEL_FIXED = Color.RED.darker().darker().darker().darker();
   private final TimePanel timePanel;
+  private static final String PREF_SIGNAL_DELAY_MS = "signalDelayMs";
+  private final javax.swing.JSpinner spinnerSignalDelay;
+  private final javax.swing.Timer timerDelayedTime;
   private final StartStopButton buttonStartStop;
   private final Component progressBarReplacement;
   private final AppPanelToggleButton buttonSine;
@@ -124,6 +127,94 @@ public class AppPanel extends JPanel {
     gbc.weightx = 10000;
     this.progressBarReplacement = Box.createHorizontalGlue();
     bottomPanel.add(this.progressBarReplacement, gbc);
+
+    // signal delay adjustment, remembered between launches
+    final java.util.prefs.Preferences prefs =
+        java.util.prefs.Preferences.userNodeForPackage(AppPanel.class);
+    final long storedDelay = prefs.getLong(PREF_SIGNAL_DELAY_MS,
+        AmplitudeSoundSignalRenderer.getSignalDelayMs());
+    AmplitudeSoundSignalRenderer.setSignalDelayMs(storedDelay);
+    this.spinnerSignalDelay = new javax.swing.JSpinner(
+        new javax.swing.SpinnerNumberModel((int) Math.max(-1000, Math.min(1000, storedDelay)),
+            -1000, 1000, 5));
+    final String delayTip = "<html>Delay of the signal in milliseconds, applied at the next Start.<br>"
+        + "Clock ahead of the reference: increase the value.<br>"
+        + "Clock behind the reference: decrease it (negative values allowed).</html>";
+    this.spinnerSignalDelay.setToolTipText(delayTip);
+    // plain digits (no "1.000" grouping) and value taken while typing, without Enter
+    final javax.swing.JSpinner.NumberEditor delayEditor =
+        new javax.swing.JSpinner.NumberEditor(this.spinnerSignalDelay, "0");
+    this.spinnerSignalDelay.setEditor(delayEditor);
+    final javax.swing.JFormattedTextField.AbstractFormatter delayFormatter =
+        delayEditor.getTextField().getFormatter();
+    if (delayFormatter instanceof javax.swing.text.DefaultFormatter) {
+      ((javax.swing.text.DefaultFormatter) delayFormatter).setCommitsOnValidEdit(true);
+    }
+    delayEditor.getTextField().setColumns(5);
+    delayEditor.getTextField().setName("signalDelayText");
+    this.spinnerSignalDelay.addChangeListener(e -> {
+      final int value = ((Number) this.spinnerSignalDelay.getValue()).intValue();
+      AmplitudeSoundSignalRenderer.setSignalDelayMs(value);
+      prefs.putLong(PREF_SIGNAL_DELAY_MS, value);
+    });
+    final javax.swing.JLabel labelDelay = new javax.swing.JLabel("Delay ms ");
+    labelDelay.setToolTipText(delayTip);
+    final GridBagConstraints gbcDelay = new GridBagConstraints();
+    gbcDelay.gridx = 2;
+    gbcDelay.anchor = GridBagConstraints.EAST;
+    gbcDelay.insets = new java.awt.Insets(0, 8, 0, 0);
+    bottomPanel.add(labelDelay, gbcDelay);
+    gbcDelay.gridx = 3;
+    gbcDelay.insets = new java.awt.Insets(0, 0, 0, 0);
+    bottomPanel.add(this.spinnerSignalDelay, gbcDelay);
+
+    // time as the clock will show it with the delay applied (blank when delay is 0),
+    // seconds in big digits
+    final javax.swing.JLabel labelDelayedPrefix = new javax.swing.JLabel();
+    labelDelayedPrefix.setFont(labelDelayedPrefix.getFont().deriveFont(Font.PLAIN, 11f));
+    final javax.swing.JLabel labelDelayedSeconds = new javax.swing.JLabel();
+    labelDelayedSeconds.setFont(GuiUtils.FONT_DIGITAL.deriveFont(Font.PLAIN, 48f));
+    // the digital font draws below its declared descent: leave room under the digits
+    labelDelayedSeconds.setBorder(createEmptyBorder(0, 0, 16, 0));
+    final javax.swing.JLabel labelDelayedMillis = new javax.swing.JLabel();
+    labelDelayedMillis.setFont(labelDelayedPrefix.getFont());
+    final JPanel panelDelayedTime = new JPanel(new GridBagLayout());
+    panelDelayedTime.setToolTipText("Time of the signal with the delay applied");
+    final GridBagConstraints gbcPart = new GridBagConstraints();
+    gbcPart.anchor = GridBagConstraints.BASELINE;
+    gbcPart.gridx = 0;
+    panelDelayedTime.add(labelDelayedPrefix, gbcPart);
+    gbcPart.gridx = 1;
+    panelDelayedTime.add(labelDelayedSeconds, gbcPart);
+    gbcPart.gridx = 2;
+    panelDelayedTime.add(labelDelayedMillis, gbcPart);
+    // reserve the room once, so the window does not change size
+    labelDelayedPrefix.setText("signal +1000 ms: 00:00:");
+    labelDelayedSeconds.setText("00");
+    labelDelayedMillis.setText(".000");
+    panelDelayedTime.setPreferredSize(panelDelayedTime.getPreferredSize());
+    final GridBagConstraints gbcDelayedTime = new GridBagConstraints();
+    gbcDelayedTime.gridx = 2;
+    gbcDelayedTime.gridy = 1;
+    gbcDelayedTime.gridwidth = 2;
+    gbcDelayedTime.anchor = GridBagConstraints.EAST;
+    bottomPanel.add(panelDelayedTime, gbcDelayedTime);
+    this.timerDelayedTime = new javax.swing.Timer(50, e -> {
+      final long delayMs = AmplitudeSoundSignalRenderer.getSignalDelayMs();
+      if (delayMs == 0L) {
+        labelDelayedPrefix.setText("");
+        labelDelayedSeconds.setText("");
+        labelDelayedMillis.setText("");
+      } else {
+        final ZonedDateTime t = this.getCurrentTimeWithShiftAwareness(
+            dstDetectionSupplier.get()).minus(java.time.Duration.ofMillis(delayMs));
+        labelDelayedPrefix.setText(String.format("signal %+d ms: %02d:%02d:", delayMs,
+            t.getHour(), t.getMinute()));
+        labelDelayedSeconds.setText(String.format("%02d", t.getSecond()));
+        labelDelayedMillis.setText(String.format(".%03d", t.getNano() / 1_000_000));
+      }
+    });
+    this.timerDelayedTime.start();
 
     this.add(bottomPanel, BorderLayout.SOUTH);
 
@@ -372,6 +463,7 @@ public class AppPanel extends JPanel {
   }
 
   public void dispose() {
+    this.timerDelayedTime.stop();
     this.buttonStartStop.setSelected(false);
     this.stopRendering(null);
   }
@@ -551,6 +643,7 @@ public class AppPanel extends JPanel {
 
   private void setEnableButtons(final boolean flag) {
     this.buttonSine.setEnabled(flag);
+    this.spinnerSignalDelay.setEnabled(flag);
     this.buttonSquare.setEnabled(flag);
     this.buttonTriangle.setEnabled(flag);
     this.button44100.setEnabled(flag);
