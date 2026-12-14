@@ -4,6 +4,7 @@ import com.igormaznitsa.soundtime.AmplitudeSoundSignalRenderer;
 import com.igormaznitsa.soundtime.DstDetection;
 import com.igormaznitsa.soundtime.MinuteBasedTimeSignalBits;
 import com.igormaznitsa.soundtime.MinuteBasedTimeSignalWavRenderer;
+import com.igormaznitsa.soundtime.TimeUtils;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -102,7 +103,7 @@ public class BpcMinuteBasedTimeSignalSignalRenderer implements MinuteBasedTimeSi
 
   @Override
   public ZonedDateTime getZonedTimeDateNow(final DstDetection dstDetection) {
-    return ZonedDateTime.now(this.getStandardSignalZoneId());
+    return TimeUtils.now(this.getStandardSignalZoneId());
   }
 
   @Override

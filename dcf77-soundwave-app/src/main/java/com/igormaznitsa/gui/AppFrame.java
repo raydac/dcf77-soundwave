@@ -65,6 +65,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.SystemUtils;
+import com.igormaznitsa.soundtime.TimeUtils;
 import org.apache.commons.net.ntp.NTPUDPClient;
 import org.apache.commons.net.ntp.TimeInfo;
 
@@ -82,6 +83,8 @@ public final class AppFrame extends JFrame {
       NtpTimeSource.timeSourceOf("France", "fr.pool.ntp.org"),
       NtpTimeSource.timeSourceOf("Spain", "es.pool.ntp.org"),
       NtpTimeSource.timeSourceOf("Italy", "it.pool.ntp.org"),
+      NtpTimeSource.timeSourceOf("Italy INRiM (ntp1)", "ntp1.inrim.it"),
+      NtpTimeSource.timeSourceOf("Italy INRiM (ntp2)", "ntp2.inrim.it"),
       NtpTimeSource.timeSourceOf("Netherlands", "nl.pool.ntp.org"),
       NtpTimeSource.timeSourceOf("Norway", "no.pool.ntp.org"),
       NtpTimeSource.timeSourceOf("Portugal", "pt.pool.ntp.org"),
@@ -117,12 +120,16 @@ public final class AppFrame extends JFrame {
   private static final FileFilter FILE_FILTER_WAV =
       new FileNameExtensionFilter("WAV file (*.wav)", "wav");
   private static final int NTP_REFRESH_DELAY_MS = 333;
+  /**
+   * NTP servers must not be polled too often (pool and INRiM may block clients).
+   */
+  private static final int NTP_QUERY_PERIOD_MS = 64_000;
+  private static final int NTP_SAMPLES_PER_QUERY = 4;
   private static final int NTP_TIMEOUT_MS = 600;
   private static final int MAX_NTP_ERROR_COUNTER = 5;
   private final Timer timer;
   private final AppPanel appPanel;
   private final AtomicReference<OutputLineInfo> currentMixer = new AtomicReference<>();
-  private final AtomicReference<Instant> currentTime = new AtomicReference<>(Instant.now());
   private final AtomicReference<NTPUDPClient> currentNtpUDpClient = new AtomicReference<>();
   private final ScheduledExecutorService timerNtpRefresh = new ScheduledThreadPoolExecutor(1,
       r -> {
@@ -450,7 +457,7 @@ public final class AppFrame extends JFrame {
             this.cancelCurrentNtpRefreshTask(true);
             final ScheduledFuture<?> newFuture = this.timerNtpRefresh.scheduleAtFixedRate(() -> {
                   this.closeCurrentNtpClient();
-                  this.currentTime.set(Instant.now());
+                  TimeUtils.setClockOffsetNanos(0L);
                 },
                 0L, NTP_REFRESH_DELAY_MS, TimeUnit.MILLISECONDS);
             if (!this.ntpScheduledFuture.compareAndSet(null, newFuture)) {
@@ -465,11 +472,11 @@ public final class AppFrame extends JFrame {
             radioButtonMenuItem.addActionListener(l -> {
               AppFrame.this.setTitle(TITLE + " (ntp://" + timeSource.address + ')');
               System.out.println("Selected NTP server: " + timeSource);
+              ntpErrorCounter.set(MAX_NTP_ERROR_COUNTER);
 
               this.cancelCurrentNtpRefreshTask(true);
               final ScheduledFuture<?> newFuture =
                   this.timerNtpRefresh.scheduleAtFixedRate(() -> {
-                    long time;
                     NTPUDPClient ntpudpClient = this.currentNtpUDpClient.get();
                     if (ntpudpClient == null) {
                       System.out.println("Creating NTP client");
@@ -486,34 +493,62 @@ public final class AppFrame extends JFrame {
 
                     if (ntpudpClient == null) {
                       this.cancelCurrentNtpRefreshTask(false);
+                      TimeUtils.setClockOffsetNanos(0L);
                       SwingUtilities.invokeLater(() -> {
                         JOptionPane.showMessageDialog(AppFrame.this,
                             "Can't initialize NTP client", "Error",
                             JOptionPane.ERROR_MESSAGE);
                         activateFirstNtpSource.run();
                       });
-                      time = System.currentTimeMillis();
-                    } else {
+                      return;
+                    }
+
+                    // several samples, keep the one with the shortest round trip:
+                    // it has the smallest error
+                    TimeInfo best = null;
+                    Exception lastError = null;
+                    for (int i = 0; i < NTP_SAMPLES_PER_QUERY; i++) {
                       try {
-                        ntpErrorCounter.set(MAX_NTP_ERROR_COUNTER);
                         final TimeInfo info = ntpudpClient.getTime(inetAddress);
-                        time = System.currentTimeMillis() + info.getOffset();
-                      } catch (Exception ex) {
-                        if (ntpErrorCounter.decrementAndGet() <= 0) {
-                          this.cancelCurrentNtpRefreshTask(false);
-                          SwingUtilities.invokeLater(() -> {
-                            JOptionPane.showMessageDialog(AppFrame.this,
-                                "Can't get NTP packets from " + timeSource.address + ": " +
-                                    ex.getMessage(), "Can't get NTP packets",
-                                JOptionPane.WARNING_MESSAGE);
-                            activateFirstNtpSource.run();
-                          });
+                        info.computeDetails();
+                        if (info.getOffset() != null && info.getDelay() != null
+                            && (best == null || info.getDelay() < best.getDelay())) {
+                          best = info;
                         }
-                        time = System.currentTimeMillis();
+                      } catch (Exception ex) {
+                        lastError = ex;
                       }
                     }
-                    this.currentTime.set(Instant.ofEpochMilli(time));
-                  }, 0L, NTP_REFRESH_DELAY_MS, TimeUnit.MILLISECONDS);
+
+                    if (best == null) {
+                      final String reason =
+                          lastError == null ? "no valid answer" : lastError.getMessage();
+                      System.err.println("NTP query failed: " + reason);
+                      if (ntpErrorCounter.decrementAndGet() <= 0) {
+                        this.cancelCurrentNtpRefreshTask(false);
+                        TimeUtils.setClockOffsetNanos(0L);
+                        SwingUtilities.invokeLater(() -> {
+                          JOptionPane.showMessageDialog(AppFrame.this,
+                              "Can't get NTP packets from " + timeSource.address + ": " +
+                                  reason, "Can't get NTP packets",
+                              JOptionPane.WARNING_MESSAGE);
+                          activateFirstNtpSource.run();
+                        });
+                      }
+                      // keep the last good offset
+                    } else {
+                      ntpErrorCounter.set(MAX_NTP_ERROR_COUNTER);
+                      final long offsetMs = best.getOffset();
+                      final long delayMs = best.getDelay();
+                      TimeUtils.setClockOffsetNanos(offsetMs * 1_000_000L);
+                      System.out.println(String.format(
+                          "NTP %s: offset %+d ms (round trip %d ms)", timeSource.address,
+                          offsetMs, delayMs));
+                      SwingUtilities.invokeLater(() -> AppFrame.this.setTitle(
+                          TITLE + " (ntp://" + timeSource.address + ", local clock "
+                              + String.format("%+d", -offsetMs) + " ms)"));
+                    }
+                  }, 0L, NTP_QUERY_PERIOD_MS, TimeUnit.MILLISECONDS);
 
               if (!this.ntpScheduledFuture.compareAndSet(null, newFuture)) {
                 System.err.println("Can't set new future, unexpected racing!");
