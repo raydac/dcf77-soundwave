@@ -387,7 +387,20 @@ public class AppPanel extends JPanel {
         this.minuteWavDataRendererSupplier.get();
 
     final Thread thread = new Thread(() -> {
-      ZonedDateTime zonedDateTime = this.getCurrentTimeWithShiftAwareness(dstDetection)
+      // Align to the beginning of the next real second: the previous code used the current
+      // second (dropping its fraction), so the signal was late by 0..999 ms.
+      final long nowNano = System.nanoTime();
+      final ZonedDateTime now = this.getCurrentTimeWithShiftAwareness(dstDetection);
+      long nanosToNextSecond = 1_000_000_000L - now.getNano();
+      int skipSeconds = 1;
+      if (nanosToNextSecond < 300_000_000L) {
+        // leave time to render the first minute before it has to sound
+        nanosToNextSecond += 1_000_000_000L;
+        skipSeconds++;
+      }
+      renderer.setStartNanoTime(nowNano + nanosToNextSecond);
+      ZonedDateTime zonedDateTime = now.truncatedTo(ChronoUnit.SECONDS)
+          .plusSeconds(skipSeconds)
           .plusMinutes(1); // ensure upcoming minute
 
       System.out.println(

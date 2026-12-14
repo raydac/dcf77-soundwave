@@ -37,6 +37,10 @@ public class AmplitudeSoundSignalRenderer {
   private final AtomicReference<SourceDataLine> sourceDataLine = new AtomicReference<>();
   private final List<AmplitudeSoundSignalRendererListener> listeners = new CopyOnWriteArrayList<>();
   private final MinuteBasedTimeSignalWavRenderer minuteBasedTimeSignalWavRenderer;
+  /**
+   * System.nanoTime() at which the first queued record must start to sound, or Long.MIN_VALUE.
+   */
+  private volatile long startNanoTime = Long.MIN_VALUE;
 
   /**
    * Constructor.
@@ -138,6 +142,32 @@ public class AmplitudeSoundSignalRenderer {
     return resultFile.toByteArray();
   }
 
+  /**
+   * Set the moment (System.nanoTime based) when the first queued record must start to sound.
+   * The audio thread waits until that moment before writing the first record, so that the
+   * beginning of the signal second is aligned with the beginning of the real second.
+   *
+   * @param nanoTime value in System.nanoTime() time base
+   */
+  public void setStartNanoTime(final long nanoTime) {
+    this.startNanoTime = nanoTime;
+  }
+
+  private void waitForStartMoment() throws InterruptedException {
+    final long target = this.startNanoTime;
+    if (target == Long.MIN_VALUE) {
+      return;
+    }
+    this.startNanoTime = Long.MIN_VALUE;
+    long rest;
+    while ((rest = target - System.nanoTime()) > 2_000_000L) {
+      Thread.sleep((rest - 1_000_000L) / 1_000_000L);
+    }
+    while (target - System.nanoTime() > 0L) {
+      Thread.onSpinWait();
+    }
+  }
+
   public boolean offer(
       final MinuteBasedTimeSignalBits dataProvider,
       final int freqHz,
@@ -175,6 +205,12 @@ public class AmplitudeSoundSignalRenderer {
       final SourceDataLine line = this.sourceDataLine.get();
       if (line == null) {
         return;
+      }
+      try {
+        this.waitForStartMoment();
+      } catch (InterruptedException ex) {
+        Thread.currentThread().interrupt();
+        break;
       }
       if (line.isOpen()) {
         int length = nextRenderedRecord.soundData.length;
