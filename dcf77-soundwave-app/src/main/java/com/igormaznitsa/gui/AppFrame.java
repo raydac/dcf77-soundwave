@@ -158,8 +158,8 @@ public final class AppFrame extends JFrame {
         this.currentMixer::get,
         this::getCurrentMinuteWavDataRenderer,
         () -> this.dstDetectionMode,
-        DCF77AppPreferences.INSTANCE.getBoolean(SHOW_SECONDS_VALUE, false),
-        Math.min(1000L, Math.max(-1000L, DCF77AppPreferences.INSTANCE.getLong(DELTA_MS, 0L)))
+        DCF77AppPreferences.INSTANCE.getBoolean(SHOW_SECONDS_VALUE, false, true),
+        Math.min(1000L, Math.max(-1000L, DCF77AppPreferences.INSTANCE.getLong(DELTA_MS, 0L, true)))
     );
     this.setJMenuBar(this.makeMenuBar());
     this.setContentPane(this.appPanel);
@@ -627,7 +627,7 @@ public final class AppFrame extends JFrame {
 
     final JCheckBoxMenuItem menuShowSeconds =
         new JCheckBoxMenuItem("Show seconds", GuiUtils.loadIcon("blackboard_steps.png"), DCF77AppPreferences.INSTANCE.getBoolean(
-            SHOW_SECONDS_VALUE, false));
+            SHOW_SECONDS_VALUE, false, true));
     menuShowSeconds.setToolTipText("Show seconds on the time display");
     menuShowSeconds.addActionListener(s -> {
       final boolean selected = menuShowSeconds.isSelected();

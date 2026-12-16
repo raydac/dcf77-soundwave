@@ -5,15 +5,17 @@
 ## 2. Architecture & Technical Discoveries
 - Delta ms is a sub-second signal start offset on AppPanel (AtomicLong), clamped to ±1000 ms; positive = later, negative = earlier
 - Applied via AmplitudeSoundSignalRenderer when rendering the time signal
+- Startup prefs: JVM `-Ddcf77.showSecondsValue` and `-Ddcf77.deltaMs` override Java Preferences keys `SHOW_SECONDS_VALUE` / `DELTA_MS` (node of `DCF77AppPreferences`). AppFrame reads both with allowSystemProperty=true and passes them into AppPanel / the Show seconds menu. Program args are ignored.
 
 ## 3. Technical Debt & Refactoring
 - None recorded for this change
 
 ## 4. Current Work In Progress
-- None (menu tooltip pass done)
+- CHANGELOG 1.2.1 aligned with second alignment, NTP clock, show seconds, delta offset, and -D overrides
+- Embedded JDK in changelog is 27.0.1.1+5 (pom), replacing the earlier 27+36 line
 
 ## 5. Known Issues & Limitations
-- None recorded
+- `DCF77AppPreferences.getBoolean`: `Boolean.parseBoolean` never throws, so any present `-Ddcf77.showSecondsValue` other than `true` (any case) becomes false and skips the stored preference. `getLong` does fall back when the value is not a long.
 
 ## 6. Open Questions & Pending Decisions
 - None

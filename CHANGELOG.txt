@@ -1,8 +1,12 @@
 1.2.1 (SNAPSHOT)
- - Settings menu: set precise signal start offset in milliseconds (±1 s)
+ - fixed the signal start so each second begins on the real second
+ - the NTP server selected in Settings now sets the clock used for the time and the signal
+ - window title shows how far the local clock is from that server; added Italian INRiM servers
+ - Settings menu: show seconds on the time display, remembered between launches (-Ddcf77.showSecondsValue)
+ - Settings menu: set precise signal start offset in milliseconds (±1 s), remembered between launches (-Ddcf77.deltaMs)
  - minor improvements
  - updated dependencies
- - updated embedded JDK to 27+36
+ - updated embedded JDK to 27.0.1.1+5
 
 1.2.0 (11-may-2026)
  - in Settings menu added way to turn off auto-detection of DST for signals allowed such feature [#2](https://github.com/raydac/dcf77-soundwave/issues/2)
