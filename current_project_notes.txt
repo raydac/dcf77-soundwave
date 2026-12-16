@@ -1,0 +1,26 @@
+## 1. Implementation Progress
+- Implemented AppFrame#selectDeltaMs: modal JOptionPane with spinner (-1000..1000 ms) and Reset / Set / Cancel
+- Reviewed and fixed AppFrame menu tooltips (bug: Show seconds text was set on Force DST; filled missing File/Help/Settings tips; polished Mode tips)
+
+## 2. Architecture & Technical Discoveries
+- Delta ms is a sub-second signal start offset on AppPanel (AtomicLong), clamped to ±1000 ms; positive = later, negative = earlier
+- Applied via AmplitudeSoundSignalRenderer when rendering the time signal
+
+## 3. Technical Debt & Refactoring
+- None recorded for this change
+
+## 4. Current Work In Progress
+- None (menu tooltip pass done)
+
+## 5. Known Issues & Limitations
+- None recorded
+
+## 6. Open Questions & Pending Decisions
+- None
+
+## 7. Useful References
+- Maven: use mvn27 on this machine
+- Module: dcf77-soundwave-app (Swing GUI)
+
+## 8. User Advice and Recommendations
+- selectDeltaMs must stay self-contained in the method (spinner + JOptionPane options)

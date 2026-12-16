@@ -1,4 +1,5 @@
 1.2.1 (SNAPSHOT)
+ - Settings menu: set precise signal start offset in milliseconds (±1 s)
  - minor improvements
  - updated dependencies
  - updated embedded JDK to 27+36

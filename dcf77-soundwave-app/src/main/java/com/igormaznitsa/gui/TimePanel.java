@@ -13,6 +13,7 @@ import java.awt.GridBagLayout;
 import java.time.ZonedDateTime;
 import java.time.format.TextStyle;
 import java.util.Locale;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -23,23 +24,30 @@ public class TimePanel extends JPanel {
 
   private final JLabel labelCest;
   private final JLabel labelTimeDate;
-  private final JLabel labelDate;
   private final Supplier<TimeDateIndicationProvider> timeSupplier;
   private final Supplier<TimeOffsetProvider> timeOffsetProviderSupplier;
   private final Supplier<DstDetection> dstDetectionSupplier;
+  private final Supplier<LongSupplier> deltaSupplier;
   private boolean showSecondsChange = true;
+  private boolean showSecondsValue = false;
 
   public TimePanel(final Supplier<TimeDateIndicationProvider> timeSupplier,
                    final Supplier<TimeOffsetProvider> timeOffsetSupplier,
-                   final Supplier<DstDetection> dstDetectionSupplier) {
+                   final Supplier<DstDetection> dstDetectionSupplier,
+                   final Supplier<LongSupplier> deltaSupplier,
+                   final boolean showSecondsValue) {
     super(new GridBagLayout());
+
+    this.showSecondsValue = showSecondsValue;
+
     this.setBorder(
         createCompoundBorder(
             createBevelBorder(BevelBorder.LOWERED),
-            createEmptyBorder(16, 16, 16, 16)
+            createEmptyBorder(8, 8, 8, 8)
         )
     );
 
+    this.deltaSupplier = requireNonNull(deltaSupplier);
     this.dstDetectionSupplier = requireNonNull(dstDetectionSupplier);
 
     this.timeOffsetProviderSupplier =
@@ -48,9 +56,8 @@ public class TimePanel extends JPanel {
 
     GridBagConstraints gbc;
 
-    labelTimeDate = new JLabel();
-    labelCest = new JLabel();
-    labelDate = new JLabel();
+    this.labelTimeDate = new JLabel();
+    this.labelCest = new JLabel();
 
     this.setBackground(new Color(0, 0, 66));
 
@@ -64,31 +71,30 @@ public class TimePanel extends JPanel {
     gbc.anchor = GridBagConstraints.NORTHWEST;
     add(labelTimeDate, gbc);
 
-    this.labelDate.setFont(GuiUtils.FONT_DIGITAL.deriveFont(Font.PLAIN, 30));
-    this.labelDate.setForeground(new Color(255, 165, 0));
+    this.labelCest.setFont(GuiUtils.FONT_DIGITAL.deriveFont(Font.PLAIN, 18));
+    this.labelCest.setForeground(new Color(0, 255, 255));
+    this.labelCest.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
+    this.labelCest.setText("CEST");
+    this.labelCest.setVerticalAlignment(javax.swing.SwingConstants.TOP);
     gbc = new GridBagConstraints();
     gbc.gridx = 0;
     gbc.gridy = 1;
     gbc.fill = GridBagConstraints.BOTH;
-    gbc.ipady = 12; // the digital font draws below its declared descent
-    gbc.anchor = GridBagConstraints.NORTHWEST;
-    add(labelDate, gbc);
-
-    labelCest.setFont(GuiUtils.FONT_DIGITAL.deriveFont(Font.PLAIN, 18));
-    labelCest.setForeground(new Color(0, 255, 255));
-    labelCest.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
-    labelCest.setText("CEST");
-    labelCest.setVerticalAlignment(javax.swing.SwingConstants.TOP);
-    gbc = new GridBagConstraints();
-    gbc.gridx = 0;
-    gbc.gridy = 2;
-    gbc.fill = GridBagConstraints.BOTH;
     gbc.ipady = 16;
     gbc.anchor = GridBagConstraints.NORTHWEST;
     gbc.insets = new java.awt.Insets(16, 0, 0, 0);
-    this.add(labelCest, gbc);
+    this.add(this.labelCest, gbc);
 
     this.refreshTime();
+  }
+
+  public boolean isSecondsShown() {
+    return this.showSecondsValue;
+  }
+
+  public void setShowSeconds(final boolean value) {
+    this.showSecondsValue = value;
+    this.repaint();
   }
 
   public boolean isShowSecondsChange() {
@@ -103,8 +109,7 @@ public class TimePanel extends JPanel {
     final Runnable runnable = () -> {
       final TimeDateIndicationProvider provider = this.timeSupplier.get();
       if (provider == null) {
-        this.labelTimeDate.setText("00:00:00");
-        this.labelDate.setText("0000-AAA-00");
+        this.labelTimeDate.setText("00:00:00 0000-AAA-00");
         this.labelCest.setText("....");
         return;
       }
@@ -116,14 +121,39 @@ public class TimePanel extends JPanel {
       final int year = time.getYear();
       final String month = time.getMonth().getDisplayName(TextStyle.SHORT, Locale.ROOT);
       final int date = time.getDayOfMonth();
+      final int seconds = time.getSecond();
 
-      final int second = time.getSecond();
-      this.labelTimeDate.setText(String.format("%02d:%02d:%02d", hours, minute, second));
-      this.labelDate.setText(String.format("%04d-%s-%02d", year, month, date));
-      this.labelCest.setText(this.makeAdditionalInfoLabelText());
+      final long delta = this.deltaSupplier.get().getAsLong();
+
+      final String secIndicator;
+      if (this.showSecondsChange) {
+        secIndicator = seconds % 2 == 0 ? ":" : " ";
+      } else {
+        secIndicator = ":";
+      }
+      final String timeText;
+
+      if (this.showSecondsValue) {
+        timeText =
+            String.format("%02d:%02d:%02d %04d-%s-%02d", hours, minute, seconds, year, month, date);
+      } else {
+        timeText =
+            String.format("%02d%s%02d %04d-%s-%02d", hours, secIndicator, minute, year, month,
+                date);
+      }
+
+      this.labelTimeDate.setText(timeText);
+
+      final String cestText;
+      if (delta == 0L) {
+        cestText = this.makeAdditionalInfoLabelText();
+      } else {
+        cestText = String.format("DELTA %dms %s", delta, this.makeAdditionalInfoLabelText());
+      }
+
+      this.labelCest.setText(cestText);
 
       this.labelTimeDate.repaint();
-      this.labelDate.repaint();
       this.labelCest.repaint();
     };
     if (SwingUtilities.isEventDispatchThread()) {

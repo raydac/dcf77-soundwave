@@ -12,6 +12,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.sound.sampled.AudioFileFormat;
 import javax.sound.sampled.AudioFormat;
@@ -37,28 +38,25 @@ public class AmplitudeSoundSignalRenderer {
   private final AtomicReference<SourceDataLine> sourceDataLine = new AtomicReference<>();
   private final List<AmplitudeSoundSignalRendererListener> listeners = new CopyOnWriteArrayList<>();
   private final MinuteBasedTimeSignalWavRenderer minuteBasedTimeSignalWavRenderer;
-  /**
-   * Delay of the signal start in milliseconds: positive = later, negative = earlier.
-   * Initial value from system property dcf77.delayMs, changed from the GUI.
-   */
-  private static volatile long signalDelayMs = Long.getLong("dcf77.delayMs", 0L);
-  /**
-   * System.nanoTime() at which the first queued record must start to sound, or Long.MIN_VALUE.
-   */
-  private volatile long startNanoTime = Long.MIN_VALUE;
+
+  private final long deltaMs;
+  private final AtomicLong startNanoTime = new AtomicLong(Long.MIN_VALUE);
 
   /**
    * Constructor.
    *
    * @param queueCapacity          capacity of internal queue for records
+   * @param deltaMs                Delay of the signal start in milliseconds: positive = later, negative = earlier.
    * @param sampleRate             sample rate for audio signal, usually 44100 or 48000.
    * @param sourceDataLineSupplier supplier of SourceDataLine for AudioFormat
    */
   public AmplitudeSoundSignalRenderer(
       final MinuteBasedTimeSignalWavRenderer minuteBasedTimeSignalWavRenderer,
+      final long deltaMs,
       final int queueCapacity,
       final int sampleRate,
       final SourceDataLineSupplier sourceDataLineSupplier) {
+    this.deltaMs = deltaMs;
     this.minuteBasedTimeSignalWavRenderer = minuteBasedTimeSignalWavRenderer;
     this.renderQueue = new ArrayBlockingQueue<>(queueCapacity);
     this.sampleRate = sampleRate;
@@ -155,16 +153,15 @@ public class AmplitudeSoundSignalRenderer {
    * @param nanoTime value in System.nanoTime() time base
    */
   public void setStartNanoTime(final long nanoTime) {
-    this.startNanoTime = nanoTime;
+    this.startNanoTime.set(nanoTime);
   }
 
   private void waitForStartMoment() throws InterruptedException {
-    final long start = this.startNanoTime;
+    final long start = this.startNanoTime.getAndSet(Long.MIN_VALUE);
     if (start == Long.MIN_VALUE) {
       return;
     }
-    this.startNanoTime = Long.MIN_VALUE;
-    final long target = start + signalDelayMs * 1_000_000L;
+    final long target = start + deltaMs * 1_000_000L;
     long rest;
     while ((rest = target - System.nanoTime()) > 2_000_000L) {
       Thread.sleep((rest - 1_000_000L) / 1_000_000L);
@@ -172,19 +169,6 @@ public class AmplitudeSoundSignalRenderer {
     while (target - System.nanoTime() > 0L) {
       Thread.onSpinWait();
     }
-  }
-
-  public static long getSignalDelayMs() {
-    return signalDelayMs;
-  }
-
-  /**
-   * Set delay of the signal start, used at the next start of rendering.
-   *
-   * @param delayMs positive = signal later (clock was ahead), negative = earlier
-   */
-  public static void setSignalDelayMs(final long delayMs) {
-    signalDelayMs = delayMs;
   }
 
   public boolean offer(

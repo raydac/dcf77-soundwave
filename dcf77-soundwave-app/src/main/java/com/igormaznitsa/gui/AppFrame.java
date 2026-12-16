@@ -1,5 +1,8 @@
 package com.igormaznitsa.gui;
 
+import static com.igormaznitsa.gui.DCF77AppPreferences.Property.DELTA_MS;
+import static com.igormaznitsa.gui.DCF77AppPreferences.Property.SHOW_SECONDS_VALUE;
+
 import com.igormaznitsa.soundtime.AmplitudeSoundSignalRenderer;
 import com.igormaznitsa.soundtime.DstDetection;
 import com.igormaznitsa.soundtime.MinuteBasedTimeSignalBits;
@@ -19,7 +22,6 @@ import java.net.InetAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -55,6 +57,8 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
@@ -108,12 +112,14 @@ public final class AppFrame extends JFrame {
       new Mode("DCF77 (Germany)",
           "German long-wave time signal and standard-frequency radio station, CET time zone",
           Dcf77MinuteBasedTimeSignalSignalRenderer.INSTANCE),
-      new Mode("JJY (Japan)", "Japan low frequency time signal radio station, JST time zone",
+      new Mode("JJY (Japan)",
+          "Japanese low-frequency time signal radio station, JST time zone",
           JjyMinuteBasedTimeSignalSignalRenderer.INSTANCE),
-      new Mode("WWVB (USA)", "North America low frequency time signal radio station, UTC time zone",
+      new Mode("WWVB (USA)",
+          "North American low-frequency time signal radio station, UTC time zone",
           WwvbMinuteBasedTimeSignalSignalRenderer.INSTANCE),
       new Mode("BPC (China)",
-          " BPC Shangqiu low frequency time signal radio station, CHN time zone",
+          "Chinese Shangqiu low-frequency time signal radio station, CST time zone",
           BpcMinuteBasedTimeSignalSignalRenderer.INSTANCE)
   );
 
@@ -151,7 +157,9 @@ public final class AppFrame extends JFrame {
     this.appPanel = new AppPanel(
         this.currentMixer::get,
         this::getCurrentMinuteWavDataRenderer,
-        () -> this.dstDetectionMode
+        () -> this.dstDetectionMode,
+        DCF77AppPreferences.INSTANCE.getBoolean(SHOW_SECONDS_VALUE, false),
+        Math.min(1000L, Math.max(-1000L, DCF77AppPreferences.INSTANCE.getLong(DELTA_MS, 0L)))
     );
     this.setJMenuBar(this.makeMenuBar());
     this.setContentPane(this.appPanel);
@@ -342,7 +350,9 @@ public final class AppFrame extends JFrame {
           this.getCurrentMinuteWavDataRenderer();
 
       final AmplitudeSoundSignalRenderer renderer =
-          new AmplitudeSoundSignalRenderer(minuteBasedTimeSignalWavRenderer, 120,
+          new AmplitudeSoundSignalRenderer(minuteBasedTimeSignalWavRenderer,
+              this.appPanel.getDeltaMs(),
+              120,
               this.appPanel.getSampleRate(),
               a -> null);
 
@@ -397,18 +407,23 @@ public final class AppFrame extends JFrame {
     final JMenu menuHelp = new JMenu("Help");
 
     final JMenuItem menuSaveAs = new JMenuItem("Save as..", GuiUtils.loadIcon("file_save_as.png"));
+    menuSaveAs.setToolTipText("Export the current signal as a WAV file");
     menuSaveAs.addActionListener(a -> this.saveAs());
 
     menuFile.add(menuSaveAs);
     menuFile.add(new JSeparator());
     final JMenuItem menuExit = new JMenuItem("Exit", GuiUtils.loadIcon("door_in.png"));
+    menuExit.setToolTipText("Quit the application");
     menuExit.addActionListener(
         x -> this.dispatchEvent(new WindowEvent(this, WindowEvent.WINDOW_CLOSING)));
     menuFile.add(menuExit);
 
     final JMenuItem menuShowHelp = new JMenuItem("Help", GuiUtils.loadIcon("help.png"));
+    menuShowHelp.setToolTipText("Show application help");
     final JMenuItem menuDoDonate = new JMenuItem("Donate", GuiUtils.loadIcon("moneybox.png"));
+    menuDoDonate.setToolTipText("Open the donation page in your browser");
     final JMenuItem menuShowAbout = new JMenuItem("About", GuiUtils.loadIcon("information.png"));
+    menuShowAbout.setToolTipText("Show application information");
 
     menuShowHelp.addActionListener(a -> this.showHelp());
 
@@ -430,6 +445,7 @@ public final class AppFrame extends JFrame {
     final ButtonGroup buttonGroupMenuSourceNtpServer = new ButtonGroup();
     final JMenu menuSourceNtpServer = new JMenu("Time sources");
     menuSourceNtpServer.setIcon(GuiUtils.loadIcon("time_go.png"));
+    menuSourceNtpServer.setToolTipText("Choose the time source for signal generation");
 
     final AtomicInteger ntpErrorCounter = new AtomicInteger(MAX_NTP_ERROR_COUNTER);
 
@@ -450,6 +466,7 @@ public final class AppFrame extends JFrame {
         menuSourceNtpServer.add(radioButtonMenuItem);
 
         if ("localhost".equalsIgnoreCase(timeSource.address)) {
+          radioButtonMenuItem.setToolTipText("Use the local system clock");
           radioButtonMenuItem.addActionListener(l -> {
             AppFrame.this.setTitle(TITLE);
             System.out.println("Selected time source: " + timeSource);
@@ -541,9 +558,9 @@ public final class AppFrame extends JFrame {
                       final long offsetMs = best.getOffset();
                       final long delayMs = best.getDelay();
                       TimeUtils.setClockOffsetNanos(offsetMs * 1_000_000L);
-                      System.out.println(String.format(
-                          "NTP %s: offset %+d ms (round trip %d ms)", timeSource.address,
-                          offsetMs, delayMs));
+                      System.out.printf(
+                          "NTP %s: offset %+d ms (round trip %d ms)%n", timeSource.address,
+                          offsetMs, delayMs);
                       SwingUtilities.invokeLater(() -> AppFrame.this.setTitle(
                           TITLE + " (ntp://" + timeSource.address + ", local clock "
                               + String.format("%+d", -offsetMs) + " ms)"));
@@ -566,6 +583,7 @@ public final class AppFrame extends JFrame {
 
     final JMenu menuOutputDevices = new JMenu("Output device");
     menuOutputDevices.setIcon(GuiUtils.loadIcon("sound.png"));
+    menuOutputDevices.setToolTipText("Choose the audio output device");
     menuSettings.add(menuOutputDevices);
     menuOutputDevices.addMenuListener(new MenuListener() {
       @Override
@@ -599,12 +617,32 @@ public final class AppFrame extends JFrame {
         new JCheckBoxMenuItem("DST Auto Detect", GuiUtils.loadIcon("sun_cloudy.png"),
             this.dstDetectionMode == DstDetection.DST_AUTODETECT);
     menuDstAutoDetect.setToolTipText(
-        "Automatically apply summer/winter time changes when supported by protocol");
+        "Automatically apply daylight saving time changes when supported by the protocol");
 
     final JCheckBoxMenuItem menuForceDst =
         new JCheckBoxMenuItem("Force DST", GuiUtils.loadIcon("weather_sun.png"),
             this.dstDetectionMode != DstDetection.DST_AUTODETECT);
-    menuForceDst.setToolTipText("Force summer time when supported by protocol");
+    menuForceDst.setToolTipText(
+        "Force daylight saving (summer) time when supported by the protocol");
+
+    final JCheckBoxMenuItem menuShowSeconds =
+        new JCheckBoxMenuItem("Show seconds", GuiUtils.loadIcon("blackboard_steps.png"), DCF77AppPreferences.INSTANCE.getBoolean(
+            SHOW_SECONDS_VALUE, false));
+    menuShowSeconds.setToolTipText("Show seconds on the time display");
+    menuShowSeconds.addActionListener(s -> {
+      final boolean selected = menuShowSeconds.isSelected();
+      this.appPanel.getTimePanel().setShowSeconds(selected);
+      DCF77AppPreferences.INSTANCE.setBoolean(SHOW_SECONDS_VALUE, selected);
+    });
+
+    final JMenuItem menuSetDeltaMs = new JMenuItem("Set delta", GuiUtils.loadIcon("splitter.png"));
+    menuSetDeltaMs.setToolTipText("Set a precise signal start offset within ±1 second");
+
+    menuSetDeltaMs.addActionListener(e -> {
+      if (this.selectDeltaMs()) {
+        DCF77AppPreferences.INSTANCE.setLong(DELTA_MS, this.appPanel.getDeltaMs());
+      }
+    });
 
     menuForceDst.addActionListener(e -> {
       final boolean notAllowed = menuDstAutoDetect.isSelected();
@@ -634,6 +672,8 @@ public final class AppFrame extends JFrame {
     });
     menuSettings.add(menuDstAutoDetect);
     menuSettings.add(menuForceDst);
+    menuSettings.add(menuShowSeconds);
+    menuSettings.add(menuSetDeltaMs);
 
     menuMode.addMenuListener(new MenuListener() {
       @Override
@@ -685,6 +725,34 @@ public final class AppFrame extends JFrame {
         .findFirst()
         .ifPresent(x -> ((JRadioButtonMenuItem) x).doClick());
     return menuBar;
+  }
+
+  private boolean selectDeltaMs() {
+    final JSpinner spinner = new JSpinner(new SpinnerNumberModel(
+        (int) this.appPanel.getDeltaMs(), -1000, 1000, 1));
+    final JPanel panel = new JPanel(new BorderLayout(8, 0));
+    panel.add(new JLabel("Delta (ms):"), BorderLayout.WEST);
+    panel.add(spinner, BorderLayout.CENTER);
+
+    final Object[] options = {"Reset", "Set", "Cancel"};
+    final int choice = JOptionPane.showOptionDialog(
+        this,
+        panel,
+        "Set delta",
+        JOptionPane.DEFAULT_OPTION,
+        JOptionPane.PLAIN_MESSAGE,
+        null,
+        options,
+        options[1]);
+
+    if (choice == 0) {
+      this.appPanel.setDeltaMs(0L);
+      return true;
+    } else if (choice == 1) {
+      this.appPanel.setDeltaMs(((Number) spinner.getValue()).longValue());
+      return true;
+    }
+    return false;
   }
 
   private void showHelp() {
