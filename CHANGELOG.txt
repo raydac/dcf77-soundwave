@@ -1,3 +1,6 @@
+1.2.2 (SNAPSHOT)
+ -
+
 1.2.1 (25-dec-2026)
  - fixed the signal start so each second begins on the real second
  - the NTP server selected in Settings now sets the clock used for the time and the signal

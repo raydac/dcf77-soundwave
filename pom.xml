@@ -6,7 +6,7 @@
     <groupId>com.igormaznitsa</groupId>
 
     <artifactId>dcf77-soundwave</artifactId>
-    <version>1.2.1</version>
+    <version>1.2.2-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <description>Desktop application to emulate Central European Time DCF77 signal through sound channel.</description>
@@ -53,7 +53,7 @@
     <properties>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <app.version.raw>1.2.1</app.version.raw>
+        <app.version.raw>1.2.2</app.version.raw>
         <maven.compiler.release>11</maven.compiler.release>
     </properties>
 
