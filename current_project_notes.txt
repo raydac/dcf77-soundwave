@@ -1,28 +1,35 @@
 ## 1. Implementation Progress
 - Implemented AppFrame#selectDeltaMs: modal JOptionPane with spinner (-1000..1000 ms) and Reset / Set / Cancel
 - Reviewed and fixed AppFrame menu tooltips (bug: Show seconds text was set on Force DST; filled missing File/Help/Settings tips; polished Mode tips)
+- Prepared 1.2.1 release sources: dropped SNAPSHOT, dated CHANGELOG 25-dec-2026, README download links now 1.2.1
+- Documented NTP clock, Show seconds, and Set delta in README and in-app Help
+- Built publish artifacts with `mvn27 clean install -Ppublish,appimage`; jar reports version=1.2.1
 
 ## 2. Architecture & Technical Discoveries
 - Delta ms is a sub-second signal start offset on AppPanel (AtomicLong), clamped to ±1000 ms; positive = later, negative = earlier
 - Applied via AmplitudeSoundSignalRenderer when rendering the time signal
 - Startup prefs: JVM `-Ddcf77.showSecondsValue` and `-Ddcf77.deltaMs` override Java Preferences keys `SHOW_SECONDS_VALUE` / `DELTA_MS` (node of `DCF77AppPreferences`). AppFrame reads both with allowSystemProperty=true and passes them into AppPanel / the Show seconds menu. Program args are ignored.
+- Release flow used for 1.2.0: version/CHANGELOG/README commit `release X.Y.Z`, then tag, GitHub release, later `started X.Y.Z+1-SNAPSHOT`
+- Previous 1.2.1 work was published as GitHub pre-release tag `1.2.1-S`
 
 ## 3. Technical Debt & Refactoring
 - None recorded for this change
 
 ## 4. Current Work In Progress
-- CHANGELOG 1.2.1 aligned with second alignment, NTP clock, show seconds, delta offset, and -D overrides
-- Embedded JDK in changelog is 27.0.1.1+5 (pom), replacing the earlier 27+36 line
+- 1.2.1 release files and artifacts are ready locally; commit, tag, and GitHub upload are not done yet
+- After publishing, start 1.2.2-SNAPSHOT (poms, CHANGELOG, win-launcher versioninfo.json)
 
 ## 5. Known Issues & Limitations
 - `DCF77AppPreferences.getBoolean`: `Boolean.parseBoolean` never throws, so any present `-Ddcf77.showSecondsValue` other than `true` (any case) becomes false and skips the stored preference. `getLong` does fall back when the value is not a long.
 
 ## 6. Open Questions & Pending Decisions
-- None
+- Confirm commit/tag/GitHub release for 1.2.1
 
 ## 7. Useful References
 - Maven: use mvn27 on this machine
 - Module: dcf77-soundwave-app (Swing GUI)
+- Release build: `mvn27 clean install -Ppublish,appimage`
+- Artifacts: `dcf77-soundwave-app/target/dcf77-soundwave-app-1.2.1*` and `dcf77-soundwave-app_1.2.1.dmg`
 
 ## 8. User Advice and Recommendations
 - selectDeltaMs must stay self-contained in the method (spinner + JOptionPane options)

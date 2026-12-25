@@ -29,6 +29,29 @@
     <b>BPC:</b> Chinese time signal transmitted from Shangqiu, covering China and surrounding areas.
 </p>
 
+<h2>Time source, seconds, and signal start</h2>
+
+<p>
+    <i>Settings</i> → <i>Time sources</i> chooses the clock used for the display and for encoding the signal:
+    the computer’s local clock, or an NTP pool/server. When an NTP source is selected, the window title shows
+    that host and how far the local clock is from it.
+</p>
+
+<ul>
+    <li>
+        <b>Show seconds:</b> <i>Settings</i> → <i>Show seconds</i> adds seconds to the time display. The choice
+        is remembered between launches. You can also start the application with
+        <code>-Ddcf77.showSecondsValue=true</code> or <code>false</code>.
+    </li>
+    <li>
+        <b>Set delta:</b> <i>Settings</i> → <i>Set delta</i> shifts the start of each signal second by a precise
+        offset within ±1 second. A positive value starts later; a negative value starts earlier. Use
+        <i>Reset</i> in the dialog to return to zero. The choice is remembered between launches. You can also
+        start the application with <code>-Ddcf77.deltaMs</code> set to a whole number of milliseconds in that
+        range.
+    </li>
+</ul>
+
 <h2>Optional: custom time, UTC, and time shift</h2>
 
 <p>

@@ -54,14 +54,14 @@ separately if you don’t want to.
 
 | OS                                             | Download link                                                                                                                                               | 
 |------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| ![Windows](assets/icons/win64x64.png)          | __[Archive with JRE for Windows amd64](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.0/dcf77-soundwave-app-1.2.0-windows-jdk-amd64.zip)__ |
-| ![Windows](assets/icons/win64x64.png)          | __[Archive without JRE for Windows](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.0/dcf77-soundwave-app-1.2.0.exe)__                      |
-| ![macOS](assets/icons/macos64x64.png)          | __[Archive with JRE for macOS amd64](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.0/dcf77-soundwave-app-1.2.0-macos-jdk-amd64.zip)__     |
-| ![macOS Arm64](assets/icons/macosarm64x64.png) | __[Archive with JRE for macOS arm64](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.0/dcf77-soundwave-app-1.2.0-macos-jdk-aarch64.zip)__   |
-| ![macOS](assets/icons/macos64x64.png)          | __[DMG package for macOS (no JRE)](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.0/dcf77-soundwave-app_1.2.0.dmg)__                       |
-| ![Linux](assets/icons/linux64x64.png)          | __[Archive with JRE for Linux amd64](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.0/dcf77-soundwave-app-1.2.0-linux-jdk-amd64.tar.gz)__  |
-| ![Linux](assets/icons/appimage64x64.png)       | __[AppImage for Linux amd64](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.0/dcf77-soundwave-app-1.2.0-x86_64.AppImage)__                 |
-| ![Java](assets/icons/java64x64.png)            | __[Cross-platform JAR file](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.0/dcf77-soundwave-app-1.2.0.jar)__                              | 
+| ![Windows](assets/icons/win64x64.png)          | __[Archive with JRE for Windows amd64](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.1/dcf77-soundwave-app-1.2.1-windows-jdk-amd64.zip)__ |
+| ![Windows](assets/icons/win64x64.png)          | __[Archive without JRE for Windows](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.1/dcf77-soundwave-app-1.2.1.exe)__                      |
+| ![macOS](assets/icons/macos64x64.png)          | __[Archive with JRE for macOS amd64](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.1/dcf77-soundwave-app-1.2.1-macos-jdk-amd64.zip)__     |
+| ![macOS Arm64](assets/icons/macosarm64x64.png) | __[Archive with JRE for macOS arm64](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.1/dcf77-soundwave-app-1.2.1-macos-jdk-aarch64.zip)__   |
+| ![macOS](assets/icons/macos64x64.png)          | __[DMG package for macOS (no JRE)](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.1/dcf77-soundwave-app_1.2.1.dmg)__                       |
+| ![Linux](assets/icons/linux64x64.png)          | __[Archive with JRE for Linux amd64](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.1/dcf77-soundwave-app-1.2.1-linux-jdk-amd64.tar.gz)__  |
+| ![Linux](assets/icons/appimage64x64.png)       | __[AppImage for Linux amd64](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.1/dcf77-soundwave-app-1.2.1-x86_64.AppImage)__                 |
+| ![Java](assets/icons/java64x64.png)            | __[Cross-platform JAR file](https://github.com/raydac/dcf77-soundwave/releases/download/1.2.1/dcf77-soundwave-app-1.2.1.jar)__                              | 
 
 __[Full set of latest pre-built applications](https://github.com/raydac/dcf77-soundwave/releases/latest)__
 
@@ -96,12 +96,17 @@ for signal generation. These include:
 
 - __Mode__ — Switch between __DCF77__, __JJY__, __WWVB__, and __BPC__; each mode exposes its own carrier frequencies and
   uses the correct civil time zone for “live” time (unless you override it below).
-- __Settings → Time sources__ — Use the __local__ clock or an __NTP__ pool/server; the window title can show which NTP
-  host is active. Pick a reliable source for stable encoding.
+- __Settings → Time sources__ — Use the __local__ clock or an __NTP__ pool/server. The selected NTP server sets the
+  clock used for the display and the signal. The window title shows the active host and how far the local clock is
+  from that server. Pick a reliable source for stable encoding.
 - __Settings → Output device__ — Choose the audio output line used for playback. Open the submenu to refresh the list of
   mixers/devices.
 - __Settings → DST__ — Where the protocol carries daylight-saving flags (__DCF77__, __WWVB__): __DST auto detect__
   follows zone rules, or turn auto off and __Force DST__ on/off for testing.
+- __Settings → Show seconds__ — Show seconds on the time display. The choice is remembered between launches
+  (`-Ddcf77.showSecondsValue`).
+- __Settings → Set delta__ — Shift the signal start by a precise offset within __±1 second__. Positive values start
+  later, negative values start earlier. The choice is remembered between launches (`-Ddcf77.deltaMs`).
 - __Right-hand toggles__ (beside waveform / sample rate / carrier):
   - __Custom time__ (`[`): pick a fixed date and time for encoding instead of the live clock (useful for tests).
   - __UTC__: use the same clock instant but expressed in __UTC__ for display and minute boundaries (pairs with custom
@@ -110,7 +115,8 @@ for signal generation. These include:
     Save as…__.
 - __File → Save as…__ — Write a __WAV__ file of __1–60__ consecutive encoded minutes with the same waveform, carrier,
   sample rate, and time options as live playback.
-- __Help__ — Opens the built-in HTML guide (also covers UTC, time shift, and custom time in more detail).
+- __Help__ — Opens the built-in HTML guide (also covers the time source, seconds, signal start offset, UTC, time
+  shift, and custom time in more detail).
 - __Help → About__ — Shows the __application version__ from the build (not a hard-coded string).
 
 Press the __play__ button to start live generation and again to stop. While playing, some settings are locked until you
